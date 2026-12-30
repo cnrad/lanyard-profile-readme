@@ -3,6 +3,16 @@ import { ProfileSettings } from "./parameters";
 import { ImageSize } from "./helpers";
 import { encodeBase64 } from "./toBase64";
 
+// External images arrive as mp:external/<hash>/<query>/https/<host>/<path>.
+// The query is URL-encoded, and it is left out when the original link has none.
+const getAssetUrl = (asset: string, applicationId?: string) =>
+  asset.startsWith("mp:external/")
+    ? asset.replace(
+        /^mp:external\/[^/]*\/(?:(%3F[^/]*)\/)?https\/(.*)$/,
+        (_, query = "", path) => `https://${path}${decodeURIComponent(query)}`
+      )
+    : `https://cdn.discordapp.com/app-assets/${applicationId}/${asset}.webp`;
+
 export async function fetchUserImages(data: Data, settings: ProfileSettings) {
   let avatar: string;
   let avatarDecoration: string | null = null;
@@ -78,18 +88,14 @@ export async function fetchUserImages(data: Data, settings: ProfileSettings) {
 
   if (activity?.assets?.large_image)
     assetLargeImage = await encodeBase64(
-      activity.assets?.large_image.startsWith("mp:external/")
-        ? `${activity.assets.large_image.replace(/mp:external\/([^\/]*)\/(http[s])/g, "$2:/")}`
-        : `https://cdn.discordapp.com/app-assets/${activity.application_id}/${activity.assets.large_image}.webp`,
+      getAssetUrl(activity.assets.large_image, activity.application_id),
       ImageSize.ACTIVITY_LARGE,
       settings.theme
     );
 
   if (activity?.assets?.small_image)
     assetSmallImage = await encodeBase64(
-      activity.assets.small_image.startsWith("mp:external/")
-        ? `${activity.assets.small_image.replace(/mp:external\/([^\/]*)\/(http[s])/g, "$2:/")}`
-        : `https://cdn.discordapp.com/app-assets/${activity.application_id}/${activity.assets.small_image}.webp`,
+      getAssetUrl(activity.assets.small_image, activity.application_id),
       ImageSize.ACTIVITY_SMALL,
       settings.theme
     );
@@ -111,9 +117,10 @@ export async function fetchUserImages(data: Data, settings: ProfileSettings) {
     const musicActivity = data.activities.find((a) => a.type === 2 && !data.listening_to_spotify);
     if (musicActivity?.assets?.large_image)
       albumCover = await encodeBase64(
-        musicActivity.assets.large_image.startsWith("mp:external/")
-          ? `${musicActivity.assets.large_image.replace(/mp:external\/([^\/]*)\/(http[s])/g, "$2:/")}`
-          : `https://cdn.discordapp.com/app-assets/${musicActivity.application_id}/${musicActivity.assets.large_image}.webp`,
+        getAssetUrl(
+          musicActivity.assets.large_image,
+          musicActivity.application_id
+        ),
         ImageSize.ACTIVITY_LARGE
       );
   }
